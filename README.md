@@ -1,5 +1,7 @@
 # Wildlife corridor planner
 
+**Author:** Vibhuti Sahdev
+
 Code for the SFWRTECH 4DS3 final portfolio, *Cost and Resilience in a Wildlife
 Corridor Network*. The planner builds a minimum-cost spanning tree as the
 baseline network, then compares greedy and exact selection of up to two backup
