@@ -1,3 +1,13 @@
+# Name: Vibhuti Sahdev
+# Date: December 17, 2026
+# Course: SFWRTECH 4DS3 - Data Structures and Algorithms
+# Final Portfolio - Cost and Resilience in a Wildlife Corridor Network
+#
+# Reads a candidate corridor network from JSON and builds the least-cost
+# baseline with Kruskal's algorithm, using a disjoint-set forest with union by
+# rank and path compression. An iterative DFS on the baseline tree recovers the
+# path that each backup corridor protects.
+
 """Graph representation, Kruskal's algorithm, and DFS on the baseline tree."""
 
 from dataclasses import dataclass
@@ -101,19 +111,26 @@ class DisjointSets:
         return True
 
 
+def kruskal_steps(network):
+    """Yield each edge Kruskal examines and whether the edge is accepted."""
+    components = DisjointSets(network.habitats)
+    accepted = 0
+    for edge in sorted(network.corridors, key=lambda edge: (edge.cost, edge)):
+        # A spanning tree on n vertices has n - 1 edges, so later edges are not needed.
+        if accepted == len(network.habitats) - 1:
+            return
+        # An edge within one component would close a cycle.
+        joined = components.union(edge.u, edge.v)
+        accepted += joined
+        yield edge, joined
+
+
 def minimum_spanning_tree(network):
     """Return the cheapest spanning tree in Kruskal's acceptance order."""
-    components = DisjointSets(network.habitats)
-    tree = []
-    for edge in sorted(network.corridors, key=lambda edge: (edge.cost, edge)):
-        # An edge within one component would close a cycle.
-        if components.union(edge.u, edge.v):
-            tree.append(edge)
-            if len(tree) == len(network.habitats) - 1:
-                break
+    tree = tuple(edge for edge, accepted in kruskal_steps(network) if accepted)
     if len(tree) != len(network.habitats) - 1:
         raise ValueError("the candidate corridors cannot connect all habitats")
-    return tuple(tree)
+    return tree
 
 
 def tree_adjacency(habitats, tree):

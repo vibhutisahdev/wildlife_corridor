@@ -1,8 +1,19 @@
+# Name: Vibhuti Sahdev
+# Date: December 17, 2026
+# Course: SFWRTECH 4DS3 - Data Structures and Algorithms
+# Final Portfolio - Cost and Resilience in a Wildlife Corridor Network
+#
+# Unit tests for the planner. They check the worked example, boundary budgets,
+# invalid input, and the printed report. On 120 seeded small graphs, results are
+# compared with brute-force spanning trees and an independent BFS closure check.
+
 from collections import deque
 from dataclasses import replace
 from itertools import combinations
 from pathlib import Path
 from random import Random
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -10,7 +21,8 @@ from corridors.network import Corridor, Network
 from corridors.planner import compare_plans
 
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "corridors" / "example.json"
+PROJECT = Path(__file__).resolve().parents[1]
+EXAMPLE = PROJECT / "corridors" / "example.json"
 
 
 def connected(habitats, corridors):
@@ -49,6 +61,20 @@ class PortfolioTests(unittest.TestCase):
         self.assertEqual([edge.label for edge in result.exact.backups], ["A-D", "D-G"])
         self.assertEqual(len(result.greedy.protected), 5)
         self.assertEqual(len(result.exact.protected), 6)
+        # Greedy commits to B-F first because it has the largest single gain.
+        self.assertEqual(
+            [[edge.label for edge in plan.backups] for plan in result.greedy_rounds],
+            [["B-F"], ["A-D", "B-F"]],
+        )
+
+    def test_command_line_report(self):
+        output = subprocess.run(
+            [sys.executable, "-m", "corridors"], cwd=PROJECT,
+            capture_output=True, text=True, check=True,
+        ).stdout
+        for expected in ("STEP 1", "STEP 5", "Exact protects 1 more baseline corridor",
+                         "F-G     cuts off G        cuts off G           detour via D-G"):
+            self.assertIn(expected, output)
 
     def test_zero_or_one_backup_and_unaffordable_baseline(self):
         self.assertEqual(compare_plans(replace(self.network, budget=12)).exact.backups, ())

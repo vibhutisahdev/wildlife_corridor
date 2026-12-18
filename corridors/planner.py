@@ -1,3 +1,12 @@
+# Name: Vibhuti Sahdev
+# Date: December 17, 2026
+# Course: SFWRTECH 4DS3 - Data Structures and Algorithms
+# Final Portfolio - Cost and Resilience in a Wildlife Corridor Network
+#
+# Scores each affordable backup corridor by the baseline corridors on its tree
+# path. Compares a greedy choice of up to two backups with an exact search of
+# every affordable single backup and pair, counting shared path edges once.
+
 """Compare greedy backup selection with all affordable choices of up to two."""
 
 from dataclasses import dataclass
@@ -35,12 +44,17 @@ class Comparison:
     baseline_cost: int
     remaining: int
     coverage: dict[Corridor, frozenset[Corridor]]
-    greedy: BackupPlan
+    greedy_rounds: tuple[BackupPlan, ...]
     exact: BackupPlan
 
+    @property
+    def greedy(self):
+        """The plan after the last greedy round that improved coverage."""
+        return self.greedy_rounds[-1] if self.greedy_rounds else BackupPlan()
 
-def greedy_backups(coverage, budget):
-    """Choose the affordable backup with the greatest marginal coverage each round."""
+
+def greedy_rounds(coverage, budget):
+    """Yield the plan after each round that adds the greatest marginal coverage."""
     plan = BackupPlan()
     for _ in range(2):
         # Every option starts from the same plan, so maximizing the new total
@@ -53,26 +67,28 @@ def greedy_backups(coverage, budget):
         next_plan = min(possibilities, key=BackupPlan.rank, default=plan)
         # Costs are positive, so an extra crossing with zero gain loses the cost tie.
         if len(next_plan.protected) <= len(plan.protected):
-            break
+            return
         plan = next_plan
-    return plan
+        yield plan
 
 
-def exact_backups(coverage, budget):
-    """Evaluate every affordable set of zero, one, or two backups."""
-    empty = BackupPlan()
-    best = empty
+def affordable_plans(coverage, budget):
+    """Yield every affordable set of one or two backups with its coverage."""
     for size in (1, 2):
         # Combinations visit each unordered pair once without storing all pairs.
         for backups in combinations(coverage, size):
             if sum(edge.cost for edge in backups) > budget:
                 continue
-            candidate = empty
+            plan = BackupPlan()
             for backup in backups:
-                candidate = candidate.add(backup, coverage[backup])
-            if candidate.rank() < best.rank():
-                best = candidate
-    return best
+                plan = plan.add(backup, coverage[backup])
+            yield plan
+
+
+def exact_backups(coverage, budget):
+    """Return the best of the empty plan and every affordable one or two backups."""
+    # The empty plan is included so that zero-gain backups are never bought.
+    return min((BackupPlan(), *affordable_plans(coverage, budget)), key=BackupPlan.rank)
 
 
 def compare_plans(network):
@@ -97,6 +113,6 @@ def compare_plans(network):
         baseline_cost,
         remaining,
         coverage,
-        greedy_backups(coverage, remaining),
+        tuple(greedy_rounds(coverage, remaining)),
         exact_backups(coverage, remaining),
     )
